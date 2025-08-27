@@ -1,0 +1,88 @@
+name: flow
+description: "A new Flutter project."
+# The following line prevents the package from being accidentally published to
+# pub.dev using `flutter pub publish`. This is preferred for private packages.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.7.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # Icons
+  lucide_icons: ^0.257.0
+
+  # Backend & Authentication
+  supabase_flutter: ^2.8.0
+
+  # State Management
+  provider: ^6.1.2
+
+  # Storage & Security
+  flutter_secure_storage: ^9.2.2
+  hive: ^2.2.3
+  hive_flutter: ^1.1.0
+
+  # Forms & Validation
+  email_validator: ^2.1.17
+
+  # Image Handling
+  image_picker: ^1.1.2
+
+  # Navigation
+  go_router: ^14.2.7
+
+  # HTTP & Network
+  http: ^1.2.2
+
+  # Deep Linking & URL Handling
+  url_launcher: ^6.2.1
+  app_links: ^6.1.1
+
+  # OAuth & Encryption
+  oauth2: ^2.0.2
+  crypto: ^3.0.3
+  encrypt: ^5.0.1
+
+  # Utilities
+  uuid: ^4.4.2
+
+  # Notifications
+  flutter_local_notifications: ^19.4.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+  # The "flutter_lints" package below contains a set of recommended lints to
+  # encourage good coding practices. The lint set provided by the package is
+  # activated in the `analysis_options.yaml` file located at the root of your
+  # package. See that file for information about deactivating specific lint
+  # rules and activating additional ones.
+  flutter_lints: ^5.0.0
+
+  # Code generation for Hive
+  hive_generator: ^2.0.1
+  build_runner: ^2.4.7
+
+# For information on the generic Dart part of this file, see the
+# following page: https://dart.dev/tools/pub/pubspec
+
+# The following section is specific to Flutter packages.
+flutter:
+
+  uses-material-design: true
+
+  # Custom fonts
+  fonts:
+    - family: Belanosima
+      fonts:
+        - asset: assets/fonts/Belanosima-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Belanosima-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Belanosima-Bold.ttf
+          weight: 700
