@@ -66,14 +66,6 @@ class _GoalsScreenState extends State<GoalsScreen> with TickerProviderStateMixin
           },
         ),
       ),
-      
-      // Floating Action Button
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _navigateToCreateGoal(context),
-        backgroundColor: ThemeConstants.primary,
-        foregroundColor: ThemeConstants.primaryForeground,
-        child: const Icon(LucideIcons.plus),
-      ),
     );
   }
 
@@ -142,29 +134,59 @@ class _GoalsScreenState extends State<GoalsScreen> with TickerProviderStateMixin
           
           const SizedBox(height: 16),
           
-          // Search bar
-          TextField(
-            controller: _searchController,
-            onChanged: goalProvider.searchGoals,
-            decoration: InputDecoration(
-              hintText: 'Search goals...',
-              prefixIcon: const Icon(LucideIcons.search),
-              suffixIcon: _searchController.text.isNotEmpty
-                ? IconButton(
-                    onPressed: () {
-                      _searchController.clear();
-                      goalProvider.searchGoalsImmediate('');
-                    },
-                    icon: const Icon(LucideIcons.x),
-                  )
-                : null,
-              filled: true,
-              fillColor: ThemeConstants.muted.withOpacity(0.3),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(ThemeConstants.radiusLg),
-                borderSide: BorderSide.none,
+          // Search bar with plus button
+          Row(
+            children: [
+              // Search bar (85%)
+              Expanded(
+                flex: 85,
+                child: TextField(
+                  controller: _searchController,
+                  onChanged: goalProvider.searchGoals,
+                  decoration: InputDecoration(
+                    hintText: 'Search goals...',
+                    prefixIcon: const Icon(LucideIcons.search),
+                    suffixIcon: _searchController.text.isNotEmpty
+                      ? IconButton(
+                          onPressed: () {
+                            _searchController.clear();
+                            goalProvider.searchGoalsImmediate('');
+                          },
+                          icon: const Icon(LucideIcons.x),
+                        )
+                      : null,
+                    filled: true,
+                    fillColor: ThemeConstants.muted.withOpacity(0.3),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(ThemeConstants.radiusLg),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                ),
               ),
-            ),
+              
+              const SizedBox(width: 12),
+              
+              // Plus button (15%)
+              Expanded(
+                flex: 15,
+                child: Container(
+                  height: 56, // Match TextField height
+                  decoration: BoxDecoration(
+                    color: ThemeConstants.primary,
+                    borderRadius: BorderRadius.circular(ThemeConstants.radiusLg),
+                  ),
+                  child: IconButton(
+                    onPressed: () => _navigateToCreateGoal(context),
+                    icon: const Icon(
+                      LucideIcons.plus,
+                      color: ThemeConstants.primaryForeground,
+                      size: 24,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),

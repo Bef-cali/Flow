@@ -13,6 +13,11 @@ class DeepLinkService {
   final AppLinks _appLinks = AppLinks();
   StreamSubscription<Uri>? _linkSubscription;
   
+  // Store recovery tokens/code temporarily until password update
+  String? _recoveryAccessToken;
+  String? _recoveryRefreshToken;
+  String? _recoveryCode;
+  
   // Callback functions for different link types
   Function(String code, String? state)? _wakaTimeCallback;
   Function(Uri uri)? _authCallback;
@@ -145,24 +150,36 @@ class DeepLinkService {
         print('Refresh token present: ${refreshToken != null}');
       }
 
+      // Check if this might be a password reset even without explicit type
+      final isLikelyPasswordReset = _isLikelyPasswordReset(uri);
+      
       // Handle different types of auth callbacks
       switch (type) {
         case 'signup':
           await _handleSignupConfirmation(uri);
+          _authCallback?.call(uri);
           break;
         case 'recovery':
+          // Explicit password recovery
           await _handlePasswordRecovery(uri);
           break;
         case 'invite':
           await _handleInviteAcceptance(uri);
+          _authCallback?.call(uri);
           break;
         default:
-          // Generic auth callback handling
-          await _handleGenericAuth(uri);
+          if (isLikelyPasswordReset) {
+            // Treat as password recovery even without explicit type
+            if (kDebugMode) {
+              print('Detected likely password reset without type parameter');
+            }
+            await _handlePasswordRecovery(uri);
+          } else {
+            // Generic auth callback - DO NOT auto-recover session
+            await _handleGenericAuth(uri);
+            _authCallback?.call(uri);
+          }
       }
-
-      // Call the registered callback
-      _authCallback?.call(uri);
     } catch (e) {
       if (kDebugMode) {
         print('Error handling auth callback: $e');
@@ -192,23 +209,52 @@ class DeepLinkService {
   /// Handle password recovery callback
   Future<void> _handlePasswordRecovery(Uri uri) async {
     try {
-      // Extract session data and set it in Supabase
+      // Extract recovery data WITHOUT recovering session immediately
       final accessToken = uri.queryParameters['access_token'];
       final refreshToken = uri.queryParameters['refresh_token'];
+      final code = uri.queryParameters['code'];
+      final error = uri.queryParameters['error'];
+      final errorDescription = uri.queryParameters['error_description'];
+      
+      if (error != null) {
+        throw Exception('Password recovery error: $error - $errorDescription');
+      }
       
       if (accessToken != null && refreshToken != null) {
-        // Recover the session for password recovery
-        await Supabase.instance.client.auth.recoverSession(uri.toString());
+        // Store tokens for later use during password update (implicit/PKCE flow)
+        _recoveryAccessToken = accessToken;
+        _recoveryRefreshToken = refreshToken;
+        _recoveryCode = null; // Clear any existing code
         
         if (kDebugMode) {
-          print('Password recovery session recovered successfully');
+          print('Password recovery tokens stored successfully (token flow)');
+          print('Access token length: ${accessToken.length}');
         }
+        
+      } else if (code != null) {
+        // Store authorization code for later exchange (authorization code flow)
+        _recoveryCode = code;
+        _recoveryAccessToken = null; // Clear any existing tokens
+        _recoveryRefreshToken = null;
+        
+        if (kDebugMode) {
+          print('Password recovery code stored successfully (code flow)');
+          print('Code: ${code.substring(0, 8)}...');
+        }
+        
+      } else {
+        _errorCallback?.call('Missing recovery tokens or code in password reset link');
+        return;
       }
+      
+      // Notify auth callback to set password recovery mode (but don't authenticate yet)
+      _authCallback?.call(uri);
+      
     } catch (e) {
       if (kDebugMode) {
         print('Error processing password recovery: $e');
       }
-      throw Exception('Failed to process password recovery: $e');
+      _errorCallback?.call('Failed to process password recovery: $e');
     }
   }
 
@@ -234,27 +280,77 @@ class DeepLinkService {
     }
   }
 
-  /// Handle generic auth callbacks
+  /// Check if URI is likely a password reset based on patterns
+  bool _isLikelyPasswordReset(Uri uri) {
+    // Check for common password reset indicators
+    final code = uri.queryParameters['code'];
+    final accessToken = uri.queryParameters['access_token'];
+    final refreshToken = uri.queryParameters['refresh_token'];
+    
+    // If we have tokens but no explicit type, it might be password reset
+    if (accessToken != null && refreshToken != null) {
+      return true; // Likely password reset with tokens
+    }
+    
+    // If we have an authorization code, it might be password reset
+    if (code != null) {
+      return true; // Likely password reset with code
+    }
+    
+    return false;
+  }
+
+  /// Handle generic auth callbacks (NON-password reset)
   Future<void> _handleGenericAuth(Uri uri) async {
     try {
-      // For generic auth callbacks, try to set session if tokens are present
-      final accessToken = uri.queryParameters['access_token'];
-      final refreshToken = uri.queryParameters['refresh_token'];
-      
-      if (accessToken != null && refreshToken != null) {
-        await Supabase.instance.client.auth.recoverSession(uri.toString());
-        
-        if (kDebugMode) {
-          print('Generic auth session recovered successfully');
-        }
+      if (kDebugMode) {
+        print('Handling generic auth callback - NO automatic session recovery');
       }
+      
+      // DO NOT automatically recover session for generic callbacks
+      // This prevents unwanted auto sign-ins
+      
     } catch (e) {
       if (kDebugMode) {
         print('Error processing generic auth: $e');
       }
-      throw Exception('Failed to process auth callback: $e');
+      _errorCallback?.call('Failed to process auth callback: $e');
     }
   }
+
+  /// Get stored recovery data and clear them
+  Map<String, String>? consumeRecoveryData() {
+    Map<String, String>? data;
+    
+    if (_recoveryAccessToken != null && _recoveryRefreshToken != null) {
+      data = {
+        'access_token': _recoveryAccessToken!,
+        'refresh_token': _recoveryRefreshToken!,
+        'flow_type': 'tokens',
+      };
+    } else if (_recoveryCode != null) {
+      data = {
+        'code': _recoveryCode!,
+        'flow_type': 'code',
+      };
+    }
+    
+    if (data != null) {
+      // Clear stored data after consumption
+      _recoveryAccessToken = null;
+      _recoveryRefreshToken = null;
+      _recoveryCode = null;
+      
+      return data;
+    }
+    
+    return null;
+  }
+  
+  /// Check if recovery data is available
+  bool get hasRecoveryData => 
+      (_recoveryAccessToken != null && _recoveryRefreshToken != null) || 
+      _recoveryCode != null;
 
   /// Dispose of the service and clean up resources
   void dispose() {
@@ -263,6 +359,9 @@ class DeepLinkService {
     _wakaTimeCallback = null;
     _authCallback = null;
     _errorCallback = null;
+    _recoveryAccessToken = null;
+    _recoveryRefreshToken = null;
+    _recoveryCode = null;
   }
 
   /// Get the redirect URI for WakaTime OAuth

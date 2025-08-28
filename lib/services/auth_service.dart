@@ -1,10 +1,12 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../models/user_model.dart';
 import '../models/register_request.dart';
 import '../constants/env_config.dart';
 import '../constants/app_constants.dart';
+import 'deep_link_service.dart';
 
 class AuthService {
   static final AuthService _instance = AuthService._internal();
@@ -330,6 +332,117 @@ class AuthService {
       
     } catch (e) {
       return false;
+    }
+  }
+
+  // Update password after recovery using stored tokens or code
+  Future<void> updatePassword(String newPassword) async {
+    try {
+      final deepLinkService = DeepLinkService();
+      
+      // Check if we have recovery data stored
+      final recoveryData = deepLinkService.consumeRecoveryData();
+      
+      if (recoveryData != null) {
+        final flowType = recoveryData['flow_type'];
+        
+        if (flowType == 'tokens') {
+          // Handle implicit/PKCE flow with tokens
+          await _handleTokenFlow(recoveryData, newPassword);
+          
+        } else if (flowType == 'code') {
+          // Handle authorization code flow
+          await _handleCodeFlow(recoveryData, newPassword);
+          
+        } else {
+          throw AuthException('Unknown recovery flow type: $flowType');
+        }
+        
+      } else {
+        // Fallback: try updating password if user already has a session
+        await _handleFallbackPasswordUpdate(newPassword);
+      }
+      
+    } catch (e) {
+      throw AuthException('Password update failed: ${e.toString()}');
+    }
+  }
+  
+  // Handle token-based recovery flow
+  Future<void> _handleTokenFlow(Map<String, String> recoveryData, String newPassword) async {
+    final accessToken = recoveryData['access_token']!;
+    final refreshToken = recoveryData['refresh_token']!;
+    
+    // Construct recovery URL with tokens
+    final recoveryUrl = 'flow://auth-callback?access_token=$accessToken&refresh_token=$refreshToken&type=recovery';
+    
+    // Recover session first
+    final sessionResponse = await _supabase.auth.recoverSession(recoveryUrl);
+    
+    if (sessionResponse.session == null) {
+      throw AuthException('Failed to recover session from tokens');
+    }
+    
+    // Update password with recovered session
+    await _updatePasswordWithCurrentSession(newPassword);
+  }
+  
+  // Handle authorization code flow - simplified approach
+  Future<void> _handleCodeFlow(Map<String, String> recoveryData, String newPassword) async {
+    final code = recoveryData['code']!;
+    
+    if (kDebugMode) {
+      print('Processing authorization code flow without session recovery');
+      print('Code: ${code.substring(0, 8)}...');
+    }
+    
+    // Don't try to recover session with the code - this causes format errors
+    // Instead, just update the password directly since the user is in recovery mode
+    // The session will be created when the password is updated
+    try {
+      final response = await _supabase.auth.updateUser(
+        UserAttributes(
+          password: newPassword,
+        ),
+      );
+      
+      // If successful, store user data
+      final session = currentSession;
+      if (response.user != null && session != null) {
+        await _storeUserData(response.user!.id, session);
+      }
+      
+      if (kDebugMode) {
+        print('Password updated successfully without session recovery');
+      }
+      
+    } catch (e) {
+      throw AuthException('Failed to update password: $e');
+    }
+  }
+  
+  // Handle fallback password update
+  Future<void> _handleFallbackPasswordUpdate(String newPassword) async {
+    final session = currentSession;
+    if (session == null) {
+      throw AuthException('No recovery data or valid session available for password update');
+    }
+    
+    await _updatePasswordWithCurrentSession(newPassword);
+  }
+  
+  // Update password with current session
+  Future<void> _updatePasswordWithCurrentSession(String newPassword) async {
+    final response = await _supabase.auth.updateUser(
+      UserAttributes(
+        password: newPassword,
+      ),
+    );
+    
+    // Store user data with the current session
+    final session = currentSession;
+    if (response.user != null && session != null) {
+      await _storeUserData(response.user!.id, session);
     }
   }
 

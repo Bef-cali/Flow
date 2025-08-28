@@ -176,7 +176,7 @@ class StreakScreen extends StatelessWidget {
     
     return Card(
       color: ThemeConstants.background,
-      elevation: ThemeConstants.cardElevation,
+      elevation: ThemeConstants.cardElevation * 0.5, // Reduced shadow by 50%
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(ThemeConstants.radiusLg),
         side: const BorderSide(color: ThemeConstants.border),
@@ -319,7 +319,7 @@ class StreakScreen extends StatelessWidget {
   Widget _buildStreakStatCard(String title, String value, IconData icon, Color color) {
     return Card(
       color: ThemeConstants.background,
-      elevation: ThemeConstants.cardElevation,
+      elevation: ThemeConstants.cardElevation * 0.5, // Reduced shadow by 50%
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(ThemeConstants.radiusLg),
         side: const BorderSide(color: ThemeConstants.border),

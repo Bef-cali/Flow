@@ -5,6 +5,7 @@ import '../services/auth_provider.dart';
 import '../utils/validators.dart';
 import '../constants/theme_constants.dart';
 import '../constants/app_constants.dart';
+import '../utils/app_router.dart';
 import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -303,12 +304,7 @@ class _LoginScreenState extends State<LoginScreen> {
       alignment: Alignment.center,
       child: TextButton(
         onPressed: () {
-          // TODO: Implement forgot password functionality
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Forgot password feature coming soon'),
-            ),
-          );
+          AppRouter.goToForgotPassword(context);
         },
         child: Text(
           'Forgot your password?',

@@ -4,16 +4,20 @@ import '../models/auth_state.dart';
 import '../models/user_model.dart';
 import '../models/register_request.dart';
 import 'auth_service.dart';
+import 'deep_link_service.dart';
 
 class AuthProvider extends ChangeNotifier {
   final AuthService _authService = AuthService();
+  final DeepLinkService _deepLinkService = DeepLinkService();
   AppAuthState _state = const AppAuthState.initial();
+  bool _isPasswordRecovery = false;
 
   AppAuthState get state => _state;
   UserModel? get currentUser => _state.user;
   bool get isAuthenticated => _state.isAuthenticated;
   bool get isLoading => _state.isLoading;
   String? get errorMessage => _state.errorMessage;
+  bool get isPasswordRecovery => _isPasswordRecovery;
 
   AuthProvider() {
     _initializeAuth();
@@ -23,6 +27,9 @@ class AuthProvider extends ChangeNotifier {
   Future<void> _initializeAuth() async {
     try {
       _updateState(const AppAuthState.loading());
+
+      // Set up deep link callback for auth operations
+      _deepLinkService.setAuthCallback(_handleAuthDeepLink);
 
       // Check if Supabase is configured
       if (!_authService.isSupabaseConfigured) {
@@ -74,6 +81,29 @@ class AuthProvider extends ChangeNotifier {
       }
     } catch (e) {
       _updateState(AppAuthState.error('Auth state change error: ${e.toString()}'));
+    }
+  }
+
+  // Handle auth deep link callbacks
+  void _handleAuthDeepLink(Uri uri) async {
+    try {
+      final type = uri.queryParameters['type'];
+      final code = uri.queryParameters['code'];
+      final accessToken = uri.queryParameters['access_token'];
+      
+      if (type == 'recovery' || code != null || accessToken != null) {
+        // Set password recovery mode - no session recovery happens here anymore
+        _isPasswordRecovery = true;
+        
+        // Keep user unauthenticated so they can access the password update screen
+        if (!_state.isAuthenticated) {
+          _updateState(const AppAuthState.unauthenticated());
+        }
+        
+        notifyListeners();
+      }
+    } catch (e) {
+      _updateState(AppAuthState.error('Deep link processing error: ${e.toString()}'));
     }
   }
 
@@ -210,6 +240,45 @@ class AuthProvider extends ChangeNotifier {
       _updateState(AppAuthState.error('Session refresh failed: ${e.toString()}'));
     }
   }
+
+  // Update password after recovery
+  Future<void> updatePassword(String newPassword) async {
+    try {
+      _updateState(const AppAuthState.loading());
+      
+      // This will now recover session and update password in one flow
+      await _authService.updatePassword(newPassword);
+      
+      // Get user profile after successful password update and session recovery
+      final userProfile = await _authService.getCurrentUserProfile();
+      if (userProfile != null) {
+        _updateState(AppAuthState.authenticated(userProfile));
+        
+        // Clear password recovery mode after successful authentication
+        _isPasswordRecovery = false;
+        
+        if (kDebugMode) {
+          print('Password updated successfully, user authenticated');
+        }
+      } else {
+        throw Exception('Failed to retrieve user profile after password update');
+      }
+      
+    } catch (e) {
+      // Keep password recovery mode active on error so user can retry
+      _updateState(AppAuthState.error('Password update failed: ${e.toString()}'));
+      if (kDebugMode) {
+        print('Password update failed: $e');
+      }
+    }
+  }
+
+  // Clear password recovery mode
+  void clearPasswordRecovery() {
+    _isPasswordRecovery = false;
+    notifyListeners();
+  }
+
 
   // Clear error state
   void clearError() {

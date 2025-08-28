@@ -388,9 +388,12 @@ class TimerProvider extends ChangeNotifier {
     }
 
     try {
+      final hours = _elapsedSeconds ~/ 3600;
+      
       await _notificationService.showTimerNotification(
         elapsedTime: formattedTime,
         isPaused: isPaused,
+        hoursElapsed: hours,
       );
     } catch (e) {
       if (kDebugMode) {

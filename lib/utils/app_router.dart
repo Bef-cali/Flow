@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import '../services/auth_provider.dart';
 import '../screens/login_screen.dart';
 import '../screens/register_screen.dart';
+import '../screens/forgot_password_screen.dart';
+import '../screens/update_password_screen.dart';
 import '../screens/profile_screen.dart';
 import '../screens/dashboard_screen.dart';
 import '../screens/onboarding_screen.dart';
@@ -44,6 +46,18 @@ class AppRouter {
         path: AppConstants.registerRoute,
         name: 'register',
         builder: (context, state) => const RegisterScreen(),
+      ),
+
+      GoRoute(
+        path: AppConstants.forgotPasswordRoute,
+        name: 'forgot-password',
+        builder: (context, state) => const ForgotPasswordScreen(),
+      ),
+
+      GoRoute(
+        path: AppConstants.updatePasswordRoute,
+        name: 'update-password',
+        builder: (context, state) => const UpdatePasswordScreen(),
       ),
 
       // Protected Routes (require authentication)
@@ -119,6 +133,13 @@ class AppRouter {
       return null;
     }
 
+    // Check if user is in password recovery mode
+    if (authProvider.isPasswordRecovery && currentPath != AppConstants.updatePasswordRoute) {
+      // Allow password recovery regardless of authentication state
+      // This handles both successful and failed session recovery scenarios
+      return AppConstants.updatePasswordRoute;
+    }
+
     // Define protected routes that require authentication
     final protectedRoutes = [
       AppConstants.dashboardRoute,
@@ -129,11 +150,12 @@ class AppRouter {
     final isAuthenticated = authState.isAuthenticated;
     final isOnProtectedRoute = protectedRoutes.contains(currentPath);
 
-    if (!isAuthenticated && isOnProtectedRoute) {
+    // Don't redirect to login if we're in password recovery mode
+    if (!isAuthenticated && isOnProtectedRoute && !authProvider.isPasswordRecovery) {
       return AppConstants.loginRoute;
     }
 
-    if (isAuthenticated) {
+    if (isAuthenticated && !authProvider.isPasswordRecovery) {
       if (currentPath == '/' || 
           currentPath == AppConstants.loginRoute || 
           currentPath == AppConstants.registerRoute) {
@@ -155,6 +177,14 @@ class AppRouter {
 
   static void goToRegister(BuildContext context) {
     context.go(AppConstants.registerRoute);
+  }
+
+  static void goToForgotPassword(BuildContext context) {
+    context.go(AppConstants.forgotPasswordRoute);
+  }
+
+  static void goToUpdatePassword(BuildContext context) {
+    context.go(AppConstants.updatePasswordRoute);
   }
 
   static void goToDashboard(BuildContext context) {

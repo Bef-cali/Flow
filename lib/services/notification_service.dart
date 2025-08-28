@@ -134,6 +134,7 @@ class NotificationService {
   Future<void> showTimerNotification({
     required String elapsedTime,
     required bool isPaused,
+    int hoursElapsed = 0,
   }) async {
     if (!_isInitialized || !_hasNotificationPermissions) {
       if (kDebugMode) {
@@ -143,15 +144,23 @@ class NotificationService {
     }
 
     try {
-      final title = isPaused ? 'Session Paused' : 'Active Session';
+      // Create title with hourly reminder badge
+      String title;
+      if (isPaused) {
+        title = hoursElapsed > 0 ? 'Session Paused (${hoursElapsed}h)' : 'Session Paused';
+      } else {
+        title = hoursElapsed > 0 ? '⏰ Active Session (${hoursElapsed}h)' : 'Active Session';
+      }
+      
       final body = elapsedTime; // Show time directly without "Elapsed:" prefix
 
-      // Android notification details
+      // Android notification details  
       final AndroidNotificationDetails androidDetails = AndroidNotificationDetails(
         _timerChannelId,
         _timerChannelName,
         channelDescription: _timerChannelDescription,
-        importance: Importance.low,
+        // Slightly higher importance for long sessions (hourly reminder)
+        importance: hoursElapsed > 0 ? Importance.defaultImportance : Importance.low,
         priority: Priority.high,
         ongoing: !isPaused, // Keep notification persistent when running
         autoCancel: false,

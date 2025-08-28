@@ -5,6 +5,7 @@ import '../services/goal_provider.dart';
 import '../services/timer_provider.dart';
 import '../models/goal_model.dart';
 import '../constants/theme_constants.dart';
+import '../screens/create_goal_screen.dart';
 
 class GoalSelectorDialog extends StatefulWidget {
   final bool autoStart;
@@ -413,13 +414,22 @@ class _GoalSelectorDialogState extends State<GoalSelectorDialog> {
     }
   }
 
-  void _showCreateGoalScreen() {
-    // TODO: Navigate to goal creation screen
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Goal creation screen coming soon!'),
+  Future<void> _showCreateGoalScreen() async {
+    final result = await Navigator.of(context).push<GoalModel>(
+      MaterialPageRoute(
+        builder: (context) => const CreateGoalScreen(),
       ),
     );
+    
+    // If a goal was created and autoStart is enabled, start a timer with the new goal
+    if (result != null && widget.autoStart) {
+      setState(() => _isStarting = true);
+      final timerProvider = Provider.of<TimerProvider>(context, listen: false);
+      await timerProvider.startSession(
+        goalId: result.id,
+        category: result.category,
+      );
+    }
   }
 
   Color _getGoalPriorityColor(GoalPriority priority) {
